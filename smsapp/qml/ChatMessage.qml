@@ -1,5 +1,6 @@
 /**
  * SPDX-FileCopyrightText: 2020 Nicolas Fella <nicolas.fella@gmx.de>
+ * SPDX-FileCopyrightText: 2025 SMS UI Modernization
  *
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
@@ -7,13 +8,14 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import Qt5Compat.GraphicalEffects
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.components as KirigamiComponents
 
 Item {
     id: root
 
-    height: Math.max(avatar.height, messageBubble.height)
+    height: Math.max(avatar.height, messageBubble.height) + Kirigami.Units.smallSpacing
 
     property string messageBody
     property bool sentByMe
@@ -24,6 +26,40 @@ Item {
     property var attachmentList: []
 
     signal messageCopyRequested(string message)
+
+    // Modern color palette
+    readonly property color sentBubbleColorLight: "#0A7C42"
+    readonly property color sentBubbleColorDark: "#056162"
+    readonly property color receivedBubbleColorLight: "#E8E8E8"
+    readonly property color receivedBubbleColorDark: "#1F2C33"
+
+    // Appearance animation
+    opacity: 0
+    transform: Translate { id: translateTransform; y: 10 }
+
+    Component.onCompleted: {
+        appearAnimation.start()
+    }
+
+    ParallelAnimation {
+        id: appearAnimation
+        NumberAnimation {
+            target: root
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: 200
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: translateTransform
+            property: "y"
+            from: 10
+            to: 0
+            duration: 200
+            easing.type: Easing.OutQuad
+        }
+    }
 
     KirigamiComponents.Avatar {
         id: avatar
@@ -54,8 +90,33 @@ Item {
             Layout.fillHeight: true
             Layout.minimumWidth: dateLabel.implicitWidth
 
-            color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, root.sentByMe ? 0.1 : 0.4))
-            radius: Kirigami.Units.cornerRadius
+            // Modern bubble colors based on theme and sender
+            color: {
+                if (root.sentByMe) {
+                    return Kirigami.Theme.colorSet === Kirigami.Theme.View && !Kirigami.Theme.inherit
+                        ? (Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+                            ? root.sentBubbleColorDark
+                            : root.sentBubbleColorLight)
+                        : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.2))
+                } else {
+                    return Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+                        ? root.receivedBubbleColorDark
+                        : root.receivedBubbleColorLight
+                }
+            }
+
+            // More rounded corners for modern look
+            radius: Kirigami.Units.gridUnit * 0.75
+
+            // Subtle shadow for depth
+            layer.enabled: true
+            layer.effect: DropShadow {
+                horizontalOffset: 0
+                verticalOffset: 1
+                radius: 4
+                samples: 9
+                color: Qt.rgba(0, 0, 0, 0.1)
+            }
 
             Kirigami.Theme.colorSet: Kirigami.Theme.View
 
@@ -71,7 +132,11 @@ Item {
                     leftPadding: Kirigami.Units.largeSpacing
                     topPadding: Kirigami.Units.smallSpacing
                     visible: multiTarget
-                    color: Kirigami.Theme.disabledTextColor
+                    color: root.sentByMe
+                        ? Qt.rgba(1, 1, 1, 0.8)
+                        : Kirigami.Theme.linkColor
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    font.weight: Font.DemiBold
                     horizontalAlignment: messageLabel.horizontalAlignment
                 }
 
@@ -97,21 +162,28 @@ Item {
                     visible: messageBody != ""
                     leftPadding: Kirigami.Units.largeSpacing
                     rightPadding: Kirigami.Units.largeSpacing
-                    topPadding: authorLabel.visible ? 0 : Kirigami.Units.largeSpacing
+                    topPadding: authorLabel.visible ? Kirigami.Units.smallSpacing : Kirigami.Units.largeSpacing
                     width: parent.width
                     horizontalAlignment: root.sentByMe ? Text.AlignRight : Text.AlignLeft
                     wrapMode: Text.Wrap
                     text: root.messageBody
+                    color: root.sentByMe
+                        ? Qt.rgba(1, 1, 1, 0.95)
+                        : Kirigami.Theme.textColor
                 }
 
                 Label {
                     id: dateLabel
                     width: parent.width
-                    text: Qt.formatDateTime(root.dateTime)
+                    text: Qt.formatDateTime(root.dateTime, "hh:mm AP")
                     leftPadding: Kirigami.Units.largeSpacing
                     rightPadding: Kirigami.Units.largeSpacing
                     bottomPadding: Kirigami.Units.smallSpacing
-                    color: Kirigami.Theme.disabledTextColor
+                    topPadding: Kirigami.Units.smallSpacing / 2
+                    color: root.sentByMe
+                        ? Qt.rgba(1, 1, 1, 0.7)
+                        : Kirigami.Theme.disabledTextColor
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
                     horizontalAlignment: messageLabel.horizontalAlignment
                 }
             }
